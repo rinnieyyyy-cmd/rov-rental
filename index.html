@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ร้านเช่าไอดี ROV ครบจบ</title>
+<style>
+body { font-family:'Segoe UI',Tahoma,sans-serif; background:linear-gradient(to bottom,#f0f2f5,#d9e2ec); margin:0; padding:20px;}
+h1 { text-align:center; color:#1f2937; }
+button { padding:8px 12px; border:none; border-radius:6px; cursor:pointer; font-weight:bold; margin:5px 2px; transition:0.2s; }
+button:hover { transform:scale(1.05); box-shadow:0 3px 6px rgba(0,0,0,0.2); }
+#id-list { display:grid; grid-template-columns: repeat(auto-fill,minmax(160px,1fr)); gap:15px; margin-top:20px; }
+.id-box { position:relative; border-radius:12px; padding:10px; text-align:center; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.15); transition:0.3s; color:#fff; }
+.id-box img { width:100%; height:120px; object-fit:cover; border-radius:8px; margin-bottom:5px; }
+.id-box:hover { transform:scale(1.05); box-shadow:0 5px 15px rgba(0,0,0,0.25); }
+.id-box.haiyak { background: linear-gradient(135deg,#4f46e5,#9333ea); }
+.id-box.complete { background: linear-gradient(135deg,#f97316,#ef4444); }
+.id-box.thamda { background: linear-gradient(135deg,#10b981,#3b82f6); }
+.popup-show { animation: popupFade 0.3s ease forwards; }
+@keyframes popupFade { 0% {opacity:0; transform: translateY(-50px);} 100% {opacity:1; transform: translateY(0);} }
+#popup { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:90%; max-width:400px; background:#fff; border-radius:12px; padding:20px; z-index:1000; box-shadow:0 8px 20px rgba(0,0,0,0.3);}
+#overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:500; }
+.popup-button { display:inline-block; padding:8px 12px; margin-top:8px; border-radius:6px; font-weight:bold; transition:0.2s; }
+.popup-button:hover { transform: scale(1.05); }
+.popup-button.rent { background:#4ade80; color:#fff; }
+.popup-button.return { background:#f87171; color:#fff; }
+.popup-button.queue { background:#60a5fa; color:#fff; }
+.popup-button.cancel { background:#fbbf24; color:#fff; }
+</style>
+</head>
+<body>
+
+<h1>ร้านเช่าไอดีเกม ROV</h1>
+<div style="text-align:center; margin-bottom:10px;">
+    <button onclick="registerMember()">สมัครสมาชิก</button>
+    <button onclick="loginMember()">ล็อกอินสมาชิก</button>
+    <button onclick="loginAdmin()">ล็อกอินแอดมิน</button>
+    <button onclick="simulateNextDay()" style="background:#22c55e; color:#fff;">จำลองวันถัดไป</button>
+    <span id="member-info" style="margin-left:15px; display:none;">
+        <b>พ้อยท์คงเหลือ: <span id="points">0</span></b>
+        <button onclick="logout()" style="background:#f87171; color:#fff;">ล็อกเอาต์</button>
+        <button onclick="deleteAccount()" style="background:#f43f5e; color:#fff;">ลบบัญชี</button>
+    </span>
+</div>
+
+<div id="id-list"></div>
+
+<div id="overlay" onclick="closePopup()"></div>
+<div id="popup">
+    <div id="popup-content"></div>
+    <button onclick="closePopup()">ปิด</button>
+</div>
+
+<script>
+// ===== ข้อมูลไอดี =====
+let ids = [
+{name:"ShadowBlade", type:"หายาก", price:150, img:"https://via.placeholder.com/150?text=ShadowBlade", level:30, heroes:["Nakroth"], skins:["Shadow Blade"], items:["Sword","Helmet"], rental:null, queue:[]},
+{name:"MysticMage", type:"ครบทุกอย่าง", price:200, img:"https://via.placeholder.com/150?text=MysticMage", level:30, heroes:["Liliana"], skins:["Mystic Skin"], items:["Magic Wand"], rental:null, queue:[]},
+{name:"WarriorKing", type:"ธรรมดา", price:100, img:"https://via.placeholder.com/150?text=WarriorKing", level:25, heroes:["Omen"], skins:[], items:["Shield"], rental:null, queue:[]},
+{name:"DragonSlayer", type:"หายาก", price:180, img:"https://via.placeholder.com/150?text=DragonSlayer", level:28, heroes:["Rourke"], skins:["Dragon Armor"], items:["Axe"], rental:null, queue:[]},
+{name:"LightAngel", type:"ครบทุกอย่าง", price:220, img:"https://via.placeholder.com/150?text=LightAngel", level:30, heroes:["Krikka"], skins:["Light Angel"], items:["Staff"], rental:null, queue:[]},
+{name:"ShadowHunter", type:"ธรรมดา", price:120, img:"https://via.placeholder.com/150?text=ShadowHunter", level:26, heroes:["Cresht"], skins:[], items:["Bow"], rental:null, queue:[]},
+{name:"NightAssassin", type:"หายาก", price:160, img:"https://via.placeholder.com/150?text=NightAssassin", level:29, heroes:["Butterfly"], skins:["Night Skin"], items:["Dagger"], rental:null, queue:[]},
+{name:"FireWizard", type:"ครบทุกอย่าง", price:210, img:"https://via.placeholder.com/150?text=FireWizard", level:30, heroes:["Violet"], skins:["Fire Skin"], items:["Gun"], rental:null, queue:[]},
+{name:"IceQueen", type:"ธรรมดา", price:110, img:"https://via.placeholder.com/150?text=IceQueen", level:24, heroes:["Lauriel"], skins:[], items:["Ice Wand"], rental:null, queue:[]},
+{name:"ThunderLord", type:"หายาก", price:170, img:"https://via.placeholder.com/150?text=ThunderLord", level:28, heroes:["Fennik"], skins:["Thunder Skin"], items:["Spear"], rental:null, queue:[]},
+];
+
+// ===== LocalStorage =====
+let members=[];
+if(localStorage.getItem("members")) members = JSON.parse(localStorage.getItem("members"));
+if(localStorage.getItem("ids")) ids = JSON.parse(localStorage.getItem("ids"));
+function saveMembers(){ localStorage.setItem("members",JSON.stringify(members)); }
+function saveIDs(){ localStorage.setItem("ids",JSON.stringify(ids)); }
+
+// ===== แอดมิน =====
+let admins = [{id:"ADMIN", password:"1234"}];
+let currentUser=null, currentRole=null;
+
+// ===== สมาชิก / รหัสลูกค้า =====
+function randomCustomerID(){ return "VS-" + Math.floor(1000+Math.random()*9000);}
+function registerMember(){
+    if(currentRole==="admin") return alert("แอดมินไม่สามารถสมัครสมาชิกได้");
+    const custID = randomCustomerID();
+    const pass = prompt("ตั้งรหัสผ่านของคุณ:");
+    if(!pass) return alert("ต้องกรอกรหัสผ่าน");
+    const newMember = {id:custID,password:pass,points:0,rentalHistory:[],currentRental:null,queueList:[]};
+    members.push(newMember); saveMembers();
+    alert(`สมัครสมาชิกเรียบร้อย!\nรหัสลูกค้า: ${custID}\nรหัสผ่าน: ${pass}`);
+}
+function loginMember(){
+    const custID = prompt("กรอกรหัสลูกค้า:");
+    const pass = prompt("กรอกรหัสผ่าน:");
+    const member = members.find(m=>m.id===custID && m.password===pass);
+    if(!member) return alert("รหัสลูกค้าหรือรหัสผ่านผิด");
+    currentUser=member; currentRole="member";
+    alert(`ล็อกอินสำเร็จ! สมาชิก: ${member.id}`);
+    updateMemberInfo(); showIDs();
+}
+function loginAdmin(){
+    const aid = prompt("กรอกรหัสแอดมิน:"); const pass = prompt("รหัสผ่าน:");
+    const admin = admins.find(a=>a.id===aid && a.password===pass);
+    if(!admin) return alert("รหัสแอดมินผิด");
+    currentUser=admin; currentRole="admin";
+    alert("ล็อกอินแอดมินสำเร็จ");
+    showIDs();
+}
+function updateMemberInfo(){
+    if(currentRole==="member"){
+        document.getElementById("member-info").style.display="inline-block";
+        document.getElementById("points").innerText = currentUser.points;
+    } else document.getElementById("member-info").style.display="none";
+}
+function logout(){
+    if(confirm("ต้องการล็อกเอาต์ใช่หรือไม่?")){
+        currentUser=null; currentRole=null;
+        updateMemberInfo(); showIDs();
+        alert("ออกจากระบบเรียบร้อย");
+    }
+}
+function deleteAccount(){
+    if(!currentUser || currentRole!=="member") return;
+    if(confirm("ต้องการลบบัญชีนี้จริงหรือไม่?")){
+        members = members.filter(m=>m.id!==currentUser.id);
+        saveMembers(); currentUser=null; currentRole=null;
+        updateMemberInfo(); showIDs();
+        alert("ลบบัญชีเรียบร้อย");
+    }
+}
+
+// ===== สถานะไอดี / คิว =====
+function updateIDStatus(){
+    const now = Date.now();
+    ids.forEach(id=>{
+        if(id.rental){
+            const end = id.rental.startDate + id.rental.days*24*60*60*1000;
+            if(now > end){ 
+                id.status="ว่าง"; id.rental=null; 
+                if(id.queue.length>0){
+                    const nextUserID = id.queue.shift();
+                    const member = members.find(m=>m.id===nextUserID);
+                    if(member && member.points>=id.price){
+                        id.rental={renter:member.id,startDate:Date.now(),days:2};
+                        member.points -= id.price;
+                        member.currentRental=id.name;
+                        alert(`ระบบเช่าอัตโนมัติ: ${member.id} เช่าไอดี ${id.name}`);
+                        saveMembers();
+                        saveIDs();
+                    }
+                }
+            } else { id.status="เช่าแล้ว"; }
+        }
+    });
+}
+
+// ===== แสดงไอดี =====
+function showIDs(){
+    updateIDStatus();
+    const list = document.getElementById("id-list");
+    list.innerHTML="";
+    ids.forEach(idObj=>{
+        const div = document.createElement("div");
+        div.className="id-box "+(idObj.type==="หายาก"?"haiyak":idObj.type==="ครบทุกอย่าง"?"complete":"thamda");
+        const emoji = idObj.type==="หายาก"?"💎":idObj.type==="ครบทุกอย่าง"?"⚡":"";
+        let statusEmoji = (!idObj.rental)?"✅":"🔒";
+        div.innerHTML = `<img src="${idObj.img}" alt="${idObj.name}"><b>${emoji} ${idObj.name} ${statusEmoji}</b>`;
+        div.onclick = ()=>showPopup(idObj.name);
+        list.appendChild(div);
+    });
+}
+
+// ===== Popup =====
+function showPopup(idName){
+    const idObj = ids.find(i=>i.name===idName); if(!idObj) return;
+    let statusEmoji = (!idObj.rental)?"✅":"🔒";
+    let typeEmoji = idObj.type==="หายาก"?"💎": idObj.type==="ครบทุกอย่าง"?"⚡":"";
+    let content = `<h2>${typeEmoji} ${idObj.name} ${statusEmoji}</h2>`;
+    content += `<img src="${idObj.img}" alt="${idObj.name}" style="width:100%; height:150px; object-fit:cover; border-radius:5px; margin-bottom:10px;">`;
+    content += `<p>ประเภท: ${idObj.type}</p><p>ราคา/วัน: ${idObj.price}</p><p>ระดับ: ${idObj.level}</p>`;
+    content += `<p>ฮีโร่: ${idObj.heroes.join(", ")}</p><p>สกิน: ${idObj.skins.join(", ") || "-"}</p><p>ไอเทม: ${idObj.items.join(", ") || "-"}</p>`;
+    content += `<p>สถานะ: ${idObj.rental ? "เช่าแล้ว" : "ว่าง"}</p>`;
+    if(currentRole==="member"){
+        if(!idObj.rental) content += `<button class="popup-button rent" onclick="rentID('${idObj.name}')">เช่าไอดี</button>`;
+        else if(idObj.rental && idObj.rental.renter===currentUser.id) content += `<button class="popup-button return" onclick="returnID('${idObj.name}')">คืนไอดี</button>`;
+        else content += `<button class="popup-button queue" onclick="joinQueue('${idObj.name}')">จองคิว</button>`;
+    }
+    if(currentRole==="admin") content += `<button class="popup-button rent" onclick="addPoints('${idObj.name}')">เติมพ้อยท์ลูกค้า</button>`;
+    const popup = document.getElementById("popup");
+    document.getElementById("popup-content").innerHTML = content;
+    popup.classList.add("popup-show"); popup.style.display="block";
+    document.getElementById("overlay").style.display="block";
+}
+function closePopup(){ const popup = document.getElementById("popup"); popup.classList.remove("popup-show"); popup.style.display="none"; document.getElementById("overlay").style.display="none"; }
+
+// ===== เช่า / คืน / คิว =====
+function rentID(name){
+    const idObj = ids.find(i=>i.name===name); 
+    if(!idObj || idObj.rental) return alert("ไม่สามารถเช่าได้");
+    if(currentUser.points < idObj.price) return alert("พ้อยท์ไม่พอ");
+    idObj.rental={renter:currentUser.id,startDate:Date.now(),days:2};
+    idObj.status="เช่าแล้ว";
+    currentUser.points -= idObj.price;
+    currentUser.currentRental=idObj.name;
+    currentUser.rentalHistory.push({id:idObj.name,date:Date.now()});
+    saveMembers(); saveIDs(); updateMemberInfo();
+    alert(`เช่าไอดี ${idObj.name} สำเร็จ! พ้อยท์เหลือ ${currentUser.points}`);
+    showIDs(); closePopup();
+}
+function returnID(name){
+    const idObj = ids.find(i=>i.name===name); 
+    if(!idObj || !idObj.rental || idObj.rental.renter!==currentUser.id) return alert("ไม่สามารถคืนไอดีนี้ได้");
+    idObj.rental=null; idObj.status="ว่าง"; currentUser.currentRental=null;
+    saveMembers(); saveIDs(); updateMemberInfo();
+    alert(`คืนไอดี ${idObj.name} สำเร็จ!`);
+    showIDs(); closePopup();
+}
+function joinQueue(name){
+    const idObj = ids.find(i=>i.name===name); if(!idObj) return;
+    if(!currentUser.queueList.includes(name)) { idObj.queue.push(currentUser.id); currentUser.queueList.push(name); saveMembers(); saveIDs(); alert(`จองคิวไอดี ${name} สำเร็จ!`); }
+    else alert("คุณได้จองคิวไอดีนี้แล้ว");
+}
+
+// ===== เติมพ้อยท์ =====
+function addPoints(name){
+    if(currentRole!=="admin") return alert("เฉพาะแอดมินเท่านั้น");
+    const custID = prompt("กรอกรหัสลูกค้าที่จะเติมพ้อยท์:");
+    const member = members.find(m=>m.id===custID); if(!member) return alert("ไม่พบลูกค้า");
+    const amount = parseInt(prompt("จำนวนพ้อยท์ที่เติม:")); if(isNaN(amount)||amount<=0) return alert("จำนวนไม่ถูกต้อง");
+    member.points += amount; saveMembers();
+    alert(`เติม ${amount} พ้อยท์ให้ลูกค้า ${member.id} เรียบร้อย`);
+}
+
+// ===== จำลองวันถัดไป =====
+function simulateNextDay(){
+    ids.forEach(id=>{
+        if(id.rental){
+            id.rental.startDate -= 24*60*60*1000;
+        }
+    });
+    updateIDStatus();
+    saveIDs();
+    showIDs();
+    alert("จำลองวันถัดไปเรียบร้อย ระบบอัปเดตสถานะไอดีแล้ว!");
+}
+
+// ===== เริ่มแรก =====
+function init(){
+    const savedMembers = localStorage.getItem("members");
+    if(savedMembers) members = JSON.parse(savedMembers); 
+    const savedIDs = localStorage.getItem("ids");
+    if(savedIDs) ids = JSON.parse(savedIDs);
+    updateIDStatus();
+    showIDs();
+    updateMemberInfo();
+}
+window.onload = init;
+</script>
+</body>
+</html>
